@@ -10,6 +10,7 @@ tracks, and now-playing data. It uses `aiohttp` and returns immutable dataclasse
 
 - Fetch statistics and rankings from Koito's summary endpoint.
 - Fetch the current playback flag and track details.
+- Validate API keys independently of the server's login gate.
 - Preserve complete text, artist references, artwork variants, and listening
   metadata without imposing display limits.
 - Handle authentication, malformed responses, timeouts, and server backoff.
@@ -78,8 +79,19 @@ response. Playback is fetched separately, so the result is not an atomic server
 snapshot.
 
 `async_get_summary()` returns `Summary` with one request and does not fetch
-playback. It can also be used to validate a connection and its credentials.
+playback. It can also be used to validate that the statistics API is reachable.
 Both methods accept a Koito period string; the default is `all_time`.
+
+### Credential validation
+
+```python
+await api.async_validate_api_key()
+```
+
+This checks the supplied API key using Koito's ListenBrainz-compatible token
+validation endpoint, even when listening statistics are publicly accessible.
+It returns `None` on success and raises `KoitoAuthenticationError` if the key
+is rejected. It makes a single read-only request.
 
 ### Data models
 
@@ -144,7 +156,7 @@ All expected client exceptions inherit from `KoitoError`:
 
 | Exception | Meaning |
 | --- | --- |
-| `KoitoAuthenticationError` | The server rejected the API key with HTTP 401 or 403 |
+| `KoitoAuthenticationError` | The server rejected the API key |
 | `KoitoConnectionError` | A transport failure, timeout, or other HTTP error |
 | `KoitoResponseError` | Invalid JSON, content type, or response structure |
 

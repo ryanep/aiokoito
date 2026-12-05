@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "aiokoito"
-version = "0.1.0"
+version = "0.1.1"
 description = "Asynchronous read-only client for Koito listening statistics"
 readme = "readme.md"
 requires-python = ">=3.12"

@@ -63,6 +63,10 @@ class KoitoApi:
         if params:
             separator = "&" if "?" in url else "?"
             url = f"{url}{separator}{urlencode(params)}"
+        return await self._async_get_json(url)
+
+    async def _async_get_json(self, url: str) -> dict[str, Any]:
+        """Fetch an authenticated JSON object from an API URL."""
         request_kwargs: dict[str, Any] = {
             "headers": {"Authorization": f"Token {self.api_key}"},
             "timeout": REQUEST_TIMEOUT,
@@ -94,6 +98,17 @@ class KoitoApi:
         if not isinstance(payload, dict):
             raise KoitoResponseError("Koito API response must be a JSON object")
         return payload
+
+    async def async_validate_api_key(self) -> None:
+        """Validate the API key independently of public listening data."""
+        payload = await self._async_get_json(
+            f"{self.base_url}/apis/listenbrainz/1/validate-token"
+        )
+        valid = payload.get("valid")
+        if valid is False:
+            raise KoitoAuthenticationError("Koito rejected the API key")
+        if valid is not True:
+            raise KoitoResponseError("Invalid Koito token validation response")
 
     async def async_fetch_data(self, *, period: str = "all_time") -> KoitoData:
         """Fetch summary and playback concurrently within one refresh deadline."""

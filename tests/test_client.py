@@ -9,6 +9,7 @@ from aiokoito import (
     KoitoApi,
     KoitoAuthenticationError,
     KoitoConnectionError,
+    KoitoResponseError,
     MusicItem,
     NowPlaying,
     SimpleArtist,
@@ -50,6 +51,53 @@ VALID_SUMMARY = {
     "top_albums": [],
     "top_tracks": [],
 }
+
+
+def test_validate_api_key_uses_authenticated_token_endpoint():
+    session = session_for({
+        "validate-token": {
+            "code": 200,
+            "message": "Token valid.",
+            "valid": True,
+            "user_name": "listener",
+        },
+    })
+    api = KoitoApi("https://koito.example/koito/", "key", session)
+
+    asyncio.run(api.async_validate_api_key())
+
+    assert session.get.call_args.args == (
+        "https://koito.example/koito/apis/listenbrainz/1/validate-token",
+    )
+    assert session.get.call_args.kwargs["headers"] == {"Authorization": "Token key"}
+
+
+@pytest.mark.parametrize(
+    ("payload", "error"),
+    [
+        ({"valid": False}, KoitoAuthenticationError),
+        ({}, KoitoResponseError),
+        ({"valid": "true"}, KoitoResponseError),
+    ],
+)
+def test_validate_api_key_requires_explicit_success(payload, error):
+    session = session_for({"validate-token": payload})
+    with pytest.raises(error):
+        asyncio.run(
+            KoitoApi("https://koito.example", "key", session).async_validate_api_key()
+        )
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_validate_api_key_rejected_by_server(status):
+    session = MagicMock()
+    session.get.side_effect = aiohttp.ClientResponseError(
+        request_info=MagicMock(), history=(), status=status
+    )
+    with pytest.raises(KoitoAuthenticationError):
+        asyncio.run(
+            KoitoApi("https://koito.example", "key", session).async_validate_api_key()
+        )
 
 
 def test_get_json_uses_token_header_normalized_url_params_and_only_get():
